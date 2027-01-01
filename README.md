@@ -2,6 +2,14 @@
 
 A procurement assistant built with React, FastAPI, LangGraph and five Model Context Protocol (MCP) servers. Ask for equipment, review real tool calls, compare sample quotes, read policy sources and approve a simulated purchase.
 
+![Illustration of the procurement journey: request, research, comparison, manager review, and a saved order and draft](docs/procurement-journey.png)
+
+## ProcureAI in simple terms
+
+ProcureAI helps a team decide what to buy. For example, ask it to buy 10 laptops within a budget. It checks how many laptops are already in stock, compares supplier prices and checks the relevant policies. If a suitable quote is available, a manager can review it. Approval records a **simulated** order and saves an email draft; it does not buy anything or send an email.
+
+The app works in demo mode without an AI model or API key. You can optionally connect a supported model to help interpret requests and summarize results.
+
 ## Architecture
 
 The browser talks to one FastAPI application, which serves the dashboard and coordinates the procurement workflow. The backend discovers and calls five separate MCP servers over HTTP. The default local setup uses SQLite and local policy search; Docker Compose switches to PostgreSQL with pgvector and Weaviate.
@@ -52,17 +60,33 @@ flowchart TD
 
 ## Why these technologies?
 
-| Technology | Purpose in this project |
+These are the main building blocks and what each one does:
+
+| Technology | What it does here |
 | --- | --- |
-| React and Vite | Provide the interactive dashboard and a frontend development/build workflow. FastAPI serves the built dashboard in the local app. |
-| FastAPI and server-sent events (SSE) | Provide the API, role-protected endpoints and streamed tool progress and results to the browser. |
-| LangGraph | Coordinates planning, reads and formatting, and persists a paused workflow so a manager can resume it after review. |
-| MCP and FastMCP | Expose inventory, supplier, document, purchase and email capabilities as discoverable tools behind separate HTTP servers. The model is offered read tools only; approved writes are controlled by the workflow. |
-| Demo planner or optional Bedrock/OpenAI model | The rule-based default works without a model or API key. An optional model can interpret requests and summarize retrieved evidence, while Python validates the plan and purchase rules. |
-| SQLite; PostgreSQL and pgvector | SQLite keeps the local demo self-contained. Compose uses PostgreSQL for shared data and checkpoints, with pgvector for related-order recall. |
-| Local search or Weaviate | Local text and deterministic vector matching need no embedding model download. Compose uses Weaviate hybrid search for policy documents with the same self-provided vectors. |
-| Docker Compose | Runs the backend, MCP servers and optional database/search services together in a separate environment. |
-| Langfuse (optional) | Adds tracing for investigating application behavior when configured with an existing instance. |
+| React and Vite | Build the dashboard people use to ask questions and review results. |
+| FastAPI and server-sent events (SSE) | Connect the dashboard to the backend and send progress updates to the browser. |
+| LangGraph | Runs the steps of a request and pauses for a manager's decision when approval is needed. |
+| MCP and FastMCP | Let the backend discover and use separate tools for inventory, suppliers, policies, orders and email drafts. |
+| Demo planner or optional Bedrock/OpenAI model | The default understands common requests without an API key. A connected model can help interpret requests and summarize evidence; Python checks the purchase rules. |
+| SQLite | Saves data and workflow progress in the default local setup. |
+| PostgreSQL and pgvector | Store shared data and help find related orders in the optional Docker setup. |
+| Local search or Weaviate | Finds relevant policy documents. Local search works without downloading an AI model; Docker uses Weaviate for hybrid search. |
+| Docker Compose | Starts the application and its supporting services together in an optional container-based setup. |
+| Langfuse (optional) | Helps developers inspect what happened during a request when connected to an existing instance. |
+
+### Tools the assistant can use
+
+These six MCP tools are grouped into five servers. The model can suggest read operations; the workflow controls the two write operations after manager approval.
+
+| Tool | Server | What it does |
+| --- | --- | --- |
+| `check_stock` | Inventory | Checks what the team already has. |
+| `compare_prices` | Supplier | Compares supplier offers for the remaining items and budget. |
+| `list_suppliers` | Supplier | Lists suppliers in the sample catalog. |
+| `search_policy` | Document | Finds relevant policy documents. |
+| `create_order` | Purchase | Rechecks an approved quote and records a simulated order. |
+| `save_email_draft` | Email | Saves a draft for an approved order; it does not send it. |
 
 ## 1. Run on your laptop
 
