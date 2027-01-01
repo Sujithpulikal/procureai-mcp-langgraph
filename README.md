@@ -2,6 +2,68 @@
 
 A procurement assistant built with React, FastAPI, LangGraph and five Model Context Protocol (MCP) servers. Ask for equipment, review real tool calls, compare sample quotes, read policy sources and approve a simulated purchase.
 
+## Architecture
+
+The browser talks to one FastAPI application, which serves the dashboard and coordinates the procurement workflow. The backend discovers and calls five separate MCP servers over HTTP. The default local setup uses SQLite and local policy search; Docker Compose switches to PostgreSQL with pgvector and Weaviate.
+
+```mermaid
+flowchart LR
+    User[Buyer or manager] --> UI[React dashboard]
+    UI <-->|REST and SSE| API[FastAPI: authentication and API]
+    API --> Graph[LangGraph: plan, read, review, commit]
+    Graph -.->|Optional planning and summary| LLM[Bedrock or OpenAI]
+    Graph --> Client[MCP client and tool registry]
+    Client --> Inventory[Inventory server]
+    Client --> Supplier[Supplier server]
+    Client --> Policy[Document server]
+    Client --> Purchase[Purchase server]
+    Client --> Email[Email server]
+    Graph <--> Checkpoints[(Workflow checkpoints)]
+    Inventory <--> DB[(Inventory, catalog and orders)]
+    Supplier <--> DB
+    Purchase <--> DB
+    Email <--> DB
+    Policy --> Docs[Markdown policy documents]
+    Policy -.->|Compose only| Weaviate[(Weaviate hybrid search)]
+```
+
+In the local setup, checkpoints and application data use SQLite and the document server searches the Markdown policies locally. In Compose, PostgreSQL stores application data and checkpoints, pgvector supports related-order recall, and Weaviate provides hybrid policy search. The email server saves a draft locally; it does not send email. See [architecture notes](docs/architecture.md) for the tool inventory and design trade-offs.
+
+## Procurement workflows
+
+```mermaid
+flowchart TD
+    Request[User submits a request] --> Plan[Parse request or create a model-assisted plan]
+    Plan --> Read[Read stock, supplier quotes and policy evidence]
+    Read --> Evaluate[Apply quantity, budget and eligibility rules]
+    Evaluate --> Decision{Eligible purchase request?}
+    Decision -->|No, or comparison only| Result[Return results and evidence]
+    Decision -->|Yes| Pause[Save state and pause for manager review]
+    Pause --> Review{Manager decision}
+    Review -->|Reject| Rejected[Record rejection]
+    Review -->|Approve| Recheck[Recheck quote and record simulated order]
+    Recheck --> Draft[Save supplier email draft]
+```
+
+1. A buyer or manager signs in and asks about stock, suppliers, policies, a comparison, or a purchase. Follow-up requests can reuse the previous plan's category, quantity and budget.
+2. For comparisons and purchases, the backend reads inventory, supplier quotes and policy sources concurrently. It calculates the quantity still needed and selects an eligible supplier within the total budget. The dashboard shows the evidence and tool calls.
+3. An eligible purchase with a budget pauses for a manager. A manager can approve or reject it; comparison requests and purchases without an eligible quote do not create an approval.
+4. On approval, the purchase server rechecks the quote and records a simulated order, then the email server saves a draft. If the draft fails after the order is recorded, the manager can retry from Approvals. No payment or email is sent.
+
+## Why these technologies?
+
+| Technology | Purpose in this project |
+| --- | --- |
+| React and Vite | Provide the interactive dashboard and a frontend development/build workflow. FastAPI serves the built dashboard in the local app. |
+| FastAPI and server-sent events (SSE) | Provide the API, role-protected endpoints and streamed tool progress and results to the browser. |
+| LangGraph | Coordinates planning, reads and formatting, and persists a paused workflow so a manager can resume it after review. |
+| MCP and FastMCP | Expose inventory, supplier, document, purchase and email capabilities as discoverable tools behind separate HTTP servers. The model is offered read tools only; approved writes are controlled by the workflow. |
+| Demo planner or optional Bedrock/OpenAI model | The rule-based default works without a model or API key. An optional model can interpret requests and summarize retrieved evidence, while Python validates the plan and purchase rules. |
+| SQLite; PostgreSQL and pgvector | SQLite keeps the local demo self-contained. Compose uses PostgreSQL for shared data and checkpoints, with pgvector for related-order recall. |
+| Local search or Weaviate | Local text and deterministic vector matching need no embedding model download. Compose uses Weaviate hybrid search for policy documents with the same self-provided vectors. |
+| Docker Compose | Runs the backend, MCP servers and optional database/search services together in a separate environment. |
+| Langfuse (optional) | Adds tracing for investigating application behavior when configured with an existing instance. |
+
 ## 1. Run on your laptop
 
 **Use Python 3.12 with pip and venv.** The ZIP contains the built React dashboard. For the local demo you only need Python and an internet connection for the first dependency installation. No Docker, Node.js, cloud account or API key is required.
