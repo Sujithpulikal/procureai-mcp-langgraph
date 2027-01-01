@@ -1,0 +1,15 @@
+sku,category,product,supplier,price,stock,days,warranty
+LP1,laptop,Atlas 14 · 16 GB / 512 GB,Northstar,62000,18,5,3
+LP2,laptop,Orbit Pro · 32 GB / 1 TB,Cobalt Supply,76800,12,3,3
+LP3,laptop,Halo 15 · 16 GB / 512 GB,Pixel Works,58900,24,7,2
+MN1,monitor,View 24 · IPS FHD,Northstar,10900,36,3,3
+MN2,monitor,View 27 · IPS QHD,Cobalt Supply,18400,20,4,3
+MN3,monitor,Studio 24 · IPS FHD,Pixel Works,10200,10,6,2
+KB1,keyboard,Type Mini · Wireless,Cobalt Supply,2350,48,4,2
+KB2,keyboard,Type One · USB,Northstar,1150,60,3,2
+HS1,headset,Voice Pro · USB,Northstar,3490,21,3,2
+HS2,headset,Call Air · Wireless,Pixel Works,4800,18,4,2
+MS1,mouse,Glide · Wireless,Cobalt Supply,790,54,4,2
+MS2,mouse,Glide · USB,Pixel Works,540,23,2,1
+WC1,webcam,Focus HD · 1080p,Northstar,2950,25,5,2
+WC2,webcam,Focus Ultra · 4K,Cobalt Supply,7450,15,3,2

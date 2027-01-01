@@ -1,0 +1,97 @@
+name: procureai
+x-env: &common
+  DATABASE_URL: postgresql://procure:${POSTGRES_PASSWORD:-procure_local}@db:5432/procure
+  MCP_TOKEN: ${MCP_TOKEN:-local-compose-demo-token-replace-before-sharing}
+  COMPOSE_MODE: "1"
+  MCP_FIRST_PORT: "8001"
+x-server: &server
+  build: .
+  image: procureai-local:1
+  environment: *common
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: procure
+      POSTGRES_DB: procure
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-procure_local}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U procure -d procure"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  weaviate:
+    image: semitechnologies/weaviate:1.35.2
+    environment:
+      QUERY_DEFAULTS_LIMIT: "25"
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      PERSISTENCE_DATA_PATH: /var/lib/weaviate
+      DEFAULT_VECTORIZER_MODULE: none
+      CLUSTER_HOSTNAME: localnode
+    volumes:
+      - vectors:/var/lib/weaviate
+  inventory:
+    <<: *server
+    command: ["python","-m","mcp_servers.server","inventory"]
+  supplier:
+    <<: *server
+    command: ["python","-m","mcp_servers.server","supplier"]
+  document:
+    <<: *server
+    environment:
+      <<: *common
+      WEAVIATE_HOST: weaviate
+    command: ["python","-m","mcp_servers.server","document"]
+    depends_on:
+      weaviate:
+        condition: service_started
+  purchase:
+    <<: *server
+    command: ["python","-m","mcp_servers.server","purchase"]
+  email:
+    <<: *server
+    command: ["python","-m","mcp_servers.server","email"]
+  backend:
+    <<: *server
+    environment:
+      <<: *common
+      WEAVIATE_HOST: weaviate
+      JWT_SECRET: ${JWT_SECRET:-local-compose-demo-jwt-secret-replace-before-sharing}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-procure-demo}
+      BUYER_PASSWORD: ${BUYER_PASSWORD:-}
+      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-demo}
+      BEDROCK_BASE_URL: ${BEDROCK_BASE_URL:-https://bedrock-mantle.us-east-1.api.aws/openai/v1}
+      BEDROCK_MODEL: ${BEDROCK_MODEL:-google.gemma-4-31b}
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
+      REASONING_EFFORT: ${REASONING_EFFORT:-}
+      STREAM_USAGE: ${STREAM_USAGE:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-false}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-http://localhost:3000}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      inventory:
+        condition: service_started
+      supplier:
+        condition: service_started
+      document:
+        condition: service_started
+      purchase:
+        condition: service_started
+      email:
+        condition: service_started
+volumes:
+  pgdata:
+  vectors:
